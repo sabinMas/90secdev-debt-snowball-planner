@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debt Snowball Planner</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#0f1720; --card:#17212d; --line:#263444; --text:#e8eef5; --mute:#8fa1b4; --accent:#3ddc97; --accent2:#5aa9ff; --warn:#ffb454; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); line-height:1.4; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.6rem; margin: 6px 0 2px; }
+  .sub { color: var(--mute); margin: 0 0 18px; }
+  .card { background: var(--card); border:1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 1rem; margin: 0 0 12px; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+  form.debt { display:grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 8px; }
+  label.f { display:flex; flex-direction:column; font-size:.75rem; color:var(--mute); gap:4px; }
+  input { background:#0d151e; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:10px; font-size:1rem; width:100%; }
+  input:focus { outline:2px solid var(--accent2); border-color:transparent; }
+  button { cursor:pointer; border:0; border-radius:8px; font-size:1rem; padding:10px 14px; font-weight:600; }
+  .primary { background:var(--accent); color:#06281a; align-self:end; }
+  .ghost { background:transparent; border:1px solid var(--line); color:var(--text); }
+  .list { margin-top: 12px; display:flex; flex-direction:column; gap:8px; }
+  .row { display:grid; grid-template-columns: 1fr auto; gap:8px; align-items:center; background:#0d151e; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .row .name { font-weight:700; }
+  .row .meta { color:var(--mute); font-size:.85rem; }
+  .row .x { background:transparent; color:var(--mute); padding:4px 8px; font-size:1.2rem; }
+  .row .x:hover { color:var(--bad); }
+  .toggle { display:flex; background:#0d151e; border:1px solid var(--line); border-radius:10px; padding:4px; gap:4px; }
+  .toggle button { flex:1; background:transparent; color:var(--mute); }
+  .toggle button.on { background:var(--accent2); color:#06182b; }
+  .extra { display:flex; gap:12px; align-items:end; margin-top:12px; flex-wrap:wrap; }
+  .extra label.f { flex:1; min-width:150px; }
+  .hint { color:var(--mute); font-size:.85rem; margin-top:8px; }
+  .stats { display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin-bottom: 12px; }
+  .stat { background:#0d151e; border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .stat .k { color:var(--mute); font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; }
+  .stat .v { font-size:1.35rem; font-weight:800; margin-top:2px; }
+  .stat .v.good { color: var(--accent); }
+  .warn { background: #3a2a10; border:1px solid #6b4a14; color: var(--warn); padding:10px 12px; border-radius:10px; margin-bottom:12px; }
+  .compare { color:var(--mute); font-size:.9rem; margin:10px 0 0; }
+  .compare b { color:var(--text); }
+  svg { width:100%; height:auto; display:block; }
+  .order { counter-reset: n; display:flex; flex-direction:column; gap:6px; margin:0; padding:0; list-style:none; }
+  .order li { counter-increment:n; display:flex; justify-content:space-between; gap:8px; background:#0d151e; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .order li::before { content: counter(n); background: var(--accent); color:#06281a; font-weight:800; border-radius:50%; width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; margin-right:10px; flex:none; }
+  .order .l { display:flex; align-items:center; }
+  .empty { color:var(--mute); text-align:center; padding:18px 0 6px; }
+  @media (max-width: 560px) {
+    form.debt { grid-template-columns: 1fr 1fr; }
+    form.debt label.f:first-child { grid-column: 1 / -1; }
+    form.debt .primary { grid-column: 1 / -1; }
+    .stats { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Debt Snowball Planner</h1>
+  <p class="sub">Add your debts, pick a strategy, and see the day you're debt free.</p>
+
+  <section class="card">
+    <h2>Your debts</h2>
+    <form class="debt" id="debtForm" autocomplete="off">
+      <label class="f">Name<input id="name" placeholder="Visa card" required></label>
+      <label class="f">Balance ($)<input id="balance" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="2400" required></label>
+      <label class="f">APR (%)<input id="rate" type="number" inputmode="decimal" min="0" max="100" step="0.01" placeholder="22.9" required></label>
+      <label class="f">Min payment ($)<input id="minpay" type="number" inputmode="decimal" min="0" step="0.01" placeholder="75" required></label>
+      <button class="primary" id="addBtn" type="submit">Add</button>
+    </form>
+    <div class="list" id="list"></div>
+    <div style="margin-top:10px"><button class="ghost" id="example" type="button">Load an example</button> <button class="ghost" id="clear" type="button">Clear all</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Strategy</h2>
+    <div class="toggle" id="toggle">
+      <button type="button" data-s="snowball" class="on">Snowball<br><small>smallest balance first</small></button>
+      <button type="button" data-s="avalanche">Avalanche<br><small>highest rate first</small></button>
+    </div>
+    <div class="extra">
+      <label class="f">Extra per month ($)<input id="extra" type="number" inputmode="decimal" min="0" step="1" value="0"></label>
+    </div>
+    <p class="hint">Extra goes to the first debt in the order. When it's paid off, its whole payment rolls to the next one.</p>
+  </section>
+
+  <section class="card" id="results" hidden>
+    <h2>Your plan</h2>
+    <div id="warn"></div>
+    <div class="stats">
+      <div class="stat"><div class="k">Debt free</div><div class="v good" id="sDate">-</div></div>
+      <div class="stat"><div class="k">Months</div><div class="v" id="sMonths">-</div></div>
+      <div class="stat"><div class="k">Total interest</div><div class="v" id="sInt">-</div></div>
+    </div>
+    <svg id="chart" viewBox="0 0 640 220" role="img" aria-label="Total debt remaining over time"></svg>
+    <p class="compare" id="compare"></p>
+  </section>
+
+  <section class="card" id="orderCard" hidden>
+    <h2>Payoff order</h2>
+    <ol class="order" id="order"></ol>
+  </section>
+</div>
+
+<script>
+(function () {
+  var KEY = "debtSnowball.v1";
+  var state = load() || { debts: [], strategy: "snowball", extra: 0 };
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+  function money(c) { return fmt.format(c / 100); }
+  function toCents(v) { return Math.round(parseFloat(v) * 100); }
+
+  // Simulate month by month, all in whole cents so nothing drifts.
+  function simulate(debts, strategy, extraCents) {
+    var d = debts.map(function (x, i) { return { i: i, name: x.name, bal: x.balance, rate: x.rate / 100 / 12, min: x.minpay, paidMonth: null }; });
+    var order = d.slice().sort(function (a, b) {
+      return strategy === "snowball" ? (a.bal - b.bal) || (b.rate - a.rate) : (b.rate - a.rate) || (a.bal - b.bal);
+    });
+    var budget = d.reduce(function (s, x) { return s + x.min; }, 0) + extraCents;
+    var month = 0, interest = 0, series = [d.reduce(function (s, x) { return s + x.bal; }, 0)];
+    var stalled = false;
+    while (d.some(function (x) { return x.bal > 0; }) && month < 1200) {
+      month++;
+      var left = budget;
+      d.forEach(function (x) {                       // interest first
+        if (x.bal > 0) { var it = Math.round(x.bal * x.rate); x.bal += it; interest += it; }
+      });
+      d.forEach(function (x) {                       // minimums
+        if (x.bal > 0) { var p = Math.min(x.min, x.bal, left); x.bal -= p; left -= p; }
+      });
+      order.forEach(function (x) {                   // everything left goes down the order
+        if (x.bal > 0 && left > 0) { var p = Math.min(x.bal, left); x.bal -= p; left -= p; }
+      });
+      d.forEach(function (x) { if (x.bal === 0 && x.paidMonth === null) x.paidMonth = month; });
+      series.push(d.reduce(function (s, x) { return s + x.bal; }, 0));
+    }
+    if (d.some(function (x) { return x.bal > 0; })) stalled = true;
+    return { months: month, interest: interest, series: series, order: order, stalled: stalled };
+  }
+
+  function addMonths(n) {
+    var t = new Date(); t.setDate(1); t.setMonth(t.getMonth() + n);
+    return t.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  }
+
+  function render() {
+    var list = $("list");
+    list.innerHTML = "";
+    if (!state.debts.length) {
+      list.innerHTML = '<div class="empty">No debts yet. Add one above or load an example.</div>';
+    }
+    state.debts.forEach(function (x, i) {
+      var row = document.createElement("div");
+      row.className = "row";
+      var info = document.createElement("div");
+      var nm = document.createElement("div"); nm.className = "name"; nm.textContent = x.name;
+      var mt = document.createElement("div"); mt.className = "meta";
+      mt.textContent = money(x.balance) + " at " + x.rate + "% APR · min " + money(x.minpay);
+      info.appendChild(nm); info.appendChild(mt);
+      var del = document.createElement("button"); del.className = "x"; del.type = "button";
+      del.setAttribute("aria-label", "Remove " + x.name); del.textContent = "×";
+      del.addEventListener("click", function () { state.debts.splice(i, 1); save(); render(); });
+      row.appendChild(info); row.appendChild(del); list.appendChild(row);
+    });
+
+    document.querySelectorAll("#toggle button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.s === state.strategy);
+    });
+    $("extra").value = state.extra ? state.extra / 100 : 0;
+
+    var show = state.debts.length > 0;
+    $("results").hidden = !show; $("orderCard").hidden = !show;
+    if (!show) return;
+
+    var extra = state.extra;
+    var main = simulate(state.debts, state.strategy, extra);
+    var other = simulate(state.debts, state.strategy === "snowball" ? "avalanche" : "snowball", extra);
+
+    $("warn").innerHTML = "";
+    if (main.stalled) {
+      var w = document.createElement("div"); w.className = "warn";
+      w.textContent = "At these payments the debt never gets paid off, because the interest is bigger than the payment. Raise a minimum or add extra.";
+      $("warn").appendChild(w);
+      $("sDate").textContent = "Never"; $("sMonths").textContent = "-"; $("sInt").textContent = "-";
+      $("compare").textContent = "";
+    } else {
+      $("sDate").textContent = addMonths(main.months);
+      var y = Math.floor(main.months / 12), m = main.months % 12;
+      $("sMonths").textContent = main.months + (y ? " (" + y + "y " + m + "m)" : "");
+      $("sInt").textContent = money(main.interest);
+      var name = state.strategy === "snowball" ? "Snowball" : "Avalanche";
+      var oname = state.strategy === "snowball" ? "avalanche" : "snowball";
+      var diff = other.interest - main.interest;
+      var txt = "<b>" + name + "</b>: " + main.months + " months, " + money(main.interest) + " interest. ";
+      if (other.stalled) txt += "The " + oname + " order never finishes.";
+      else txt += "The " + oname + " order: " + other.months + " months, " + money(other.interest) + " interest" +
+        (diff > 0 ? " (" + money(diff) + " more)." : diff < 0 ? " (" + money(-diff) + " less)." : " (the same).");
+      $("compare").innerHTML = txt;
+    }
+    drawChart(main.series);
+
+    var ol = $("order"); ol.innerHTML = "";
+    main.order.forEach(function (x) {
+      var li = document.createElement("li");
+      var l = document.createElement("span"); l.className = "l"; l.textContent = x.name;
+      var r = document.createElement("span"); r.style.color = "var(--mute)";
+      r.textContent = x.paidMonth ? "paid off " + addMonths(x.paidMonth) : "not paid off";
+      li.appendChild(l); li.appendChild(r); ol.appendChild(li);
+    });
+  }
+
+  function drawChart(series) {
+    var W = 640, H = 220, pl = 52, pr = 12, pt = 12, pb = 26;
+    var max = Math.max.apply(null, series) || 1, n = series.length - 1 || 1;
+    var x = function (i) { return pl + (W - pl - pr) * i / n; };
+    var y = function (v) { return pt + (H - pt - pb) * (1 - v / max); };
+    var pts = series.map(function (v, i) { return x(i).toFixed(1) + "," + y(v).toFixed(1); });
+    var area = "M" + x(0) + "," + y(0) + " L" + pts.join(" L") + " L" + x(n) + "," + (H - pb) + " L" + x(0) + "," + (H - pb) + " Z";
+    var s = "";
+    for (var g = 0; g <= 4; g++) {
+      var gv = max * g / 4, gy = y(gv);
+      s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy + '" y2="' + gy + '" stroke="#263444"/>';
+      s += '<text x="' + (pl - 6) + '" y="' + (gy + 4) + '" fill="#8fa1b4" font-size="11" text-anchor="end">$' + Math.round(gv / 100).toLocaleString("en-US") + '</text>';
+    }
+    s += '<path d="' + area + '" fill="rgba(61,220,151,.15)"/>';
+    s += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linejoin="round"/>';
+    s += '<text x="' + pl + '" y="' + (H - 6) + '" fill="#8fa1b4" font-size="11">Today</text>';
+    s += '<text x="' + (W - pr) + '" y="' + (H - 6) + '" fill="#8fa1b4" font-size="11" text-anchor="end">' + addMonths(n) + '</text>';
+    $("chart").innerHTML = s;
+  }
+
+  $("debtForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("name").value.trim();
+    var balance = toCents($("balance").value), minpay = toCents($("minpay").value), rate = parseFloat($("rate").value);
+    if (!name || !(balance > 0) || !(rate >= 0) || !(minpay >= 0)) return;
+    state.debts.push({ name: name, balance: balance, rate: rate, minpay: minpay });
+    save(); e.target.reset(); render(); $("name").focus();
+  });
+  document.querySelectorAll("#toggle button").forEach(function (b) {
+    b.addEventListener("click", function () { state.strategy = b.dataset.s; save(); render(); });
+  });
+  $("extra").addEventListener("input", function () {
+    var v = parseFloat($("extra").value);
+    state.extra = v > 0 ? Math.round(v * 100) : 0; save();
+    var focus = document.activeElement; render(); if (focus) focus.focus();
+  });
+  $("example").addEventListener("click", function () {
+    state.debts = [
+      { name: "Medical bill", balance: 60000, rate: 0, minpay: 3000 },
+      { name: "Store card", balance: 120000, rate: 26.99, minpay: 3500 },
+      { name: "Visa", balance: 240000, rate: 22.9, minpay: 7500 },
+      { name: "Car loan", balance: 780000, rate: 6.5, minpay: 21000 },
+      { name: "Student loan", balance: 1450000, rate: 4.5, minpay: 15000 }
+    ];
+    state.extra = 20000; save(); render();
+  });
+  $("clear").addEventListener("click", function () { state.debts = []; save(); render(); });
+  render();
+})();
+</script>
+</body>
+</html>
